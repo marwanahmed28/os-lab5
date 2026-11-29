@@ -11,8 +11,8 @@ C programs from the CSE233 (Operating Systems) Lab 5 at Alamein International Un
 ## Installation
 ```bash
 sudo apt install build-essential
-git clone https://github.com/<your-username>/<repo-name>.git
-cd <repo-name>
+git clone https://github.com/marwanahmed28/os-lab5.git
+cd os-lab5
 ```
 
 ## Usage
