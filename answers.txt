@@ -1,0 +1,95 @@
+CSE233 - Operating Systems - Lab 5 Assignment
+Name: Marawan Ahmed   ID: 24102132
+
+=====================================================
+PART 1: CODE EXAMPLES FROM LAB 5 (explained)
+=====================================================
+
+Exercise 1: fork()  (process_creation.c)
+----------------------------------------
+Code: calls pid_t pid = fork(); then checks pid with if / else if / else.
+
+What it does:
+fork() creates a new process (the child) which is a copy of the calling
+process (the parent). After fork(), BOTH processes continue running the
+same code from the line after fork(). The only difference is the return value:
+  - pid == 0 : we are in the CHILD.        -> prints "This is the child process" + its PID
+  - pid  > 0 : we are in the PARENT.       -> pid holds the child's PID; prints parent message
+  - pid  < 0 : fork failed (e.g. no memory / process limit) -> prints "Fork failed!"
+getpid() returns the PID of the process that calls it, so the two lines print
+two different PIDs. The order of the two lines is not guaranteed, because the
+scheduler decides which process runs first.
+Compile/run: gcc process_creation.c -o process_creation && ./process_creation
+
+Exercise 2: Background processes
+--------------------------------
+  sleep 300 &     -> starts sleep (waits 300 seconds) in the background. The "&" returns
+                     the terminal to you immediately instead of waiting for the command.
+  jobs            -> lists the background jobs of the current shell (job number, state, command).
+
+Exercise 3: Stopping processes
+------------------------------
+  ps aux | grep sleep   -> ps aux lists all processes; grep filters the lines that contain
+                           "sleep", so we can find the PID of our sleep process.
+  kill <PID>            -> sends SIGTERM (signal 15) asking the process to terminate.
+  ps aux | grep sleep   -> run again to verify; the sleep process is gone (only the grep
+                           line itself may still appear).
+
+Exercise 4: Pause and resume
+----------------------------
+  kill -STOP <PID>   -> sends SIGSTOP; the process is paused (state T = stopped). It cannot be
+                        caught or ignored. It stays in memory but gets no CPU time.
+  kill -CONT <PID>   -> sends SIGCONT; the paused process resumes from where it stopped.
+
+Exercise 5: Role of the linker  (file1.c + file2.c)
+---------------------------------------------------
+file1.c defines the function hello() which prints "Hello from file1!".
+file2.c only DECLARES hello() (void hello();) and calls it from main().
+Compiling each file alone gives object files (file1.o, file2.o). file2.o contains
+a call to hello() whose address is unknown. The linker combines both object files
+and resolves that reference to the definition in file1.o, producing one executable:
+  gcc file1.c file2.c -o output_program && ./output_program
+Output: Hello from file1!
+Task (modify one file and recompile): if you change the message in file1.c and
+rebuild, the output changes; only file1.c needs recompiling, then it is re-linked.
+If you remove or rename hello() in file1.c, linking fails with
+"undefined reference to `hello'", which shows the linker's job of matching symbols.
+
+Exercise 6: Role of the loader  (simple_program.c)
+--------------------------------------------------
+A simple program that prints "This is a simple program." using printf.
+printf is not inside our program; it lives in the shared C library. ldd shows which
+shared libraries the program needs at run time:
+  linux-vdso.so.1                       (virtual library provided by the kernel)
+  libc.so.6                             (the C standard library, contains printf)
+  /lib64/ld-linux-x86-64.so.2           (the dynamic loader/linker itself)
+The exact addresses/paths differ per machine. When we run the program, the loader
+maps these libraries into the process's memory so printf can be called.
+
+=====================================================
+PART 2: JOB OF THE LINKER
+=====================================================
+The compiler translates each .c file separately into an object file (.o) that
+contains machine code, but calls to functions or variables defined in other files
+or libraries (like printf or hello()) are left as unresolved symbols. The linker
+combines all the object files and libraries into a single executable file. It:
+  1. Resolves symbols: matches every use of a function/variable with its definition.
+  2. Relocates code and data: assigns final addresses and fixes references.
+  3. Merges sections (.text, .data, .bss) from all object files.
+  4. Reports errors such as "undefined reference" (missing definition) or
+     "multiple definition" (defined twice).
+Linking can be static (library code is copied into the executable) or dynamic
+(the executable only records which shared libraries, like libc.so, it needs).
+
+=====================================================
+PART 3: JOB OF THE LOADER
+=====================================================
+The loader is the part of the operating system that runs when you execute a program.
+It reads the executable file (ELF on Linux), creates the process's address space in
+memory, and copies/maps the code and data sections into it. It sets up the stack and
+heap, loads the shared libraries the program needs (the dynamic loader ld.so does this,
+which is what ldd shows) and resolves their addresses, then jumps to the entry point
+(_start, which calls main) so the program begins running.
+
+In short: the linker builds the executable at build time; the loader places it in
+memory and starts it at run time.
